@@ -188,7 +188,6 @@ flowchart LR
 ---
 
 ## Your first day
-
 ## I made the change here.
 
 1. **Install the tools**
