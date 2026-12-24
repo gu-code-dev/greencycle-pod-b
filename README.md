@@ -188,7 +188,6 @@ flowchart LR
 ---
 
 ## Your first day
-## I made the change here.
 
 1. **Install the tools**
    - Git, the .NET 10 SDK, Node.js 22.22.3 or later (or 24.15+) and Docker Desktop.
