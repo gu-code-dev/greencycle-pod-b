@@ -1,50 +1,55 @@
 name: CI
+
 on:
   pull_request:
     branches: [dev, main]
+  push:
+    branches: [main]
+
+env:
+  DOTNET_NOLOGO: true
+  Llm__Provider: Fake
 
 jobs:
   backend:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-dotnet@v4
-        with: { global-json-file: global.json }
-      - run: dotnet build -c Release
-      - run: dotnet format --verify-no-changes
-      - run: dotnet test -c Release --logger trx --results-directory TestResults
+        with:
+          global-json-file: global.json
+      - run: dotnet restore
+      - run: dotnet build --no-restore -c Release
+      - run: dotnet format --verify-no-changes --no-restore
+      - name: Test with coverage (Testcontainers uses the runner's Docker)
+        run: dotnet test --no-build -c Release --collect:"XPlat Code Coverage" --logger trx --results-directory TestResults
       - name: Test summary
         if: always()
         run: |
           echo "## Backend tests" >> "$GITHUB_STEP_SUMMARY"
           for f in TestResults/*.trx; do
             [ -e "$f" ] || continue
-            counts=$(grep -oE '(total|passed|failed)="[0-9]+"' "$f" | tr '\n' ' ')
+            counts=$(grep -o '<Counters [^>]*' "$f" | grep -oE '(total|passed|failed)="[0-9]+"' | tr '\n' ' ')
             echo "- $counts" >> "$GITHUB_STEP_SUMMARY"
           done
       - uses: actions/upload-artifact@v4
         if: always()
-        with:
-          name: backend-test-results
-          path: TestResults
+        with: { name: test-results, path: TestResults }
 
   frontend:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        shell: bash
-        working-directory: web/greencycle-web
+    defaults: { run: { shell: bash, working-directory: web/greencycle-web } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: lts/*
           cache: npm
           cache-dependency-path: web/greencycle-web/package-lock.json
       - run: npm ci
       - run: npx ng lint
-      - run: npx ng build
-      - run: npm test -- --watch=false --browsers=ChromeHeadless 2>&1 | tee test-results.log
+      - run: npx ng test --watch=false --browsers=ChromeHeadless 2>&1 | tee test-results.log
       - name: Test summary
         if: always()
         run: |
@@ -54,6 +59,25 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
-        with:
-          name: frontend-test-results
-          path: web/greencycle-web/test-results.log
+        with: { name: frontend-test-results, path: web/greencycle-web/test-results.log }
+      - run: npx ng build --configuration production
+
+  # Switched on in M5 by setting the repository variable ENABLE_MODEL_GATE=true
+  model-gate:
+    if: ${{ vars.ENABLE_MODEL_GATE == 'true' }}
+    runs-on: ubuntu-latest
+    needs: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { global-json-file: global.json }
+      - name: Generate data and train
+        run: |
+          dotnet run --project tools/GreenCycle.DataGen -c Release -- generate --seed 42 --out data/generated
+          dotnet run --project src/GreenCycle.ML.Trainer -c Release -- train-all --data data/generated --out models
+      - name: Check metrics against the quality gate
+        run: dotnet run --project src/GreenCycle.ML.Trainer -c Release -- gate --metrics models/metrics.json
+      - uses: actions/upload-artifact@v4
+        with: { name: models, path: models }
+
+  # Added later: SonarCloud analysis (M4) and docker build/push to GHCR plus deploy (M8)
