@@ -287,6 +287,7 @@ flowchart TB
   Infra --> MLp["GreenCycle.ML"]
   Trainer["GreenCycle.ML.Trainer"] --> MLp
   Svc["GreenCycle.RewardsService"] --> Dom
+    DataGen["GreenCycle.DataGen"] --> Dom
 ```
 
 - Arrows point from the user to the used .NET project.
