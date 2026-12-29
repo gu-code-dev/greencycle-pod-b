@@ -24,13 +24,22 @@ jobs:
       - run: dotnet format --verify-no-changes --no-restore
       - name: Test with coverage (Testcontainers uses the runner's Docker)
         run: dotnet test --no-build -c Release --collect:"XPlat Code Coverage" --logger trx --results-directory TestResults
+      - name: Test summary
+        if: always()
+        run: |
+          echo "## Backend tests" >> "$GITHUB_STEP_SUMMARY"
+          for f in TestResults/*.trx; do
+            [ -e "$f" ] || continue
+            counts=$(grep -o '<Counters [^>]*' "$f" | grep -oE '(total|passed|failed)="[0-9]+"' | tr '\n' ' ')
+            echo "- $counts" >> "$GITHUB_STEP_SUMMARY"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: test-results, path: TestResults }
 
   frontend:
     runs-on: ubuntu-latest
-    defaults: { run: { working-directory: web/greencycle-web } }
+    defaults: { run: { shell: bash, working-directory: web/greencycle-web } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,8 +48,18 @@ jobs:
           cache: npm
           cache-dependency-path: web/greencycle-web/package-lock.json
       - run: npm ci
-      # Add `npx ng lint` here after `ng add angular-eslint` (see the CI issue)
-      - run: npx ng test --watch=false --browsers=ChromeHeadless
+      - run: npx ng lint
+      - run: npx ng test --watch=false --browsers=ChromeHeadless 2>&1 | tee test-results.log
+      - name: Test summary
+        if: always()
+        run: |
+          echo "## Frontend tests" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 15 test-results.log >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: frontend-test-results, path: web/greencycle-web/test-results.log }
       - run: npx ng build --configuration production
 
   # Switched on in M5 by setting the repository variable ENABLE_MODEL_GATE=true
