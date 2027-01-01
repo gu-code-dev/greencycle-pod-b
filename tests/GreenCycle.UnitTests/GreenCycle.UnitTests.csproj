@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\GreenCycle.Domain\GreenCycle.Domain.csproj" />
     <ProjectReference Include="..\..\src\GreenCycle.Application\GreenCycle.Application.csproj" />
+    <ProjectReference Include="..\..\tools\GreenCycle.DataGen\GreenCycle.DataGen.csproj" />
   </ItemGroup>
 
 </Project>
