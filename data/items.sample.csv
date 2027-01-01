@@ -1,0 +1,21 @@
+name,label
+newspaper,Paper
+cardboard box,Paper
+notebook,Paper
+magazine,Paper
+plastic bottle,Plastic
+milk packet,Plastic
+shampoo bottle,Plastic
+bucket,Plastic
+glass bottle,Glass
+jam jar,Glass
+pickle jar,Glass
+drinking glass,Glass
+aluminium can,Metal
+tin can,Metal
+iron rod,Metal
+copper wire,Metal
+mobile phone,EWaste
+phone charger,EWaste
+laptop,EWaste
+keyboard,EWaste

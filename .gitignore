@@ -480,3 +480,8 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Generated data (Issue 5). Recreate with: DataGen generate --seed 42
+data/generated/
+data/imported/
+data/items.csv
